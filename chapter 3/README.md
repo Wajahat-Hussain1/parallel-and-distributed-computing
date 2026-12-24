@@ -1,53 +1,70 @@
-# Process-Based Parallelism in Python
+# Chapter 3: Process-Based Parallelism
 
-This project covers two topics from Chapter 3 of Parallel and Distributed Computing,
-using Python's built-in `multiprocessing` module.
+## Overview
+This script demonstrates two building blocks of **process-based parallelism** in Python using the `multiprocessing` module: a **Process Pool** and a **Producer-Consumer pipeline** built on `multiprocessing.Queue`.
 
-1. Process Pool
-2. Communication between processes using a Queue
+The first demo splits a batch of calculations among several worker processes. The second passes data from one running process to another. Each process has its own memory, which is why a dedicated channel is needed to exchange data.
 
-## How to run
+## Key Concepts Demonstrated
 
-Requires Python 3.6 or newer. No extra libraries are needed.
+- **Worker Reuse (`multiprocessing.Pool`):**
+  Instead of creating a new process for every task, the pool starts 4 worker processes and reuses them for all 8 tasks. `pool.map()` distributes the inputs and returns the results in the original order.
 
-    python parallel_demo.py
+- **Inter-Process Communication (`multiprocessing.Queue`):**
+  Processes do not share normal Python variables. The producer sends data with `.put()` and the consumer receives it with `.get()`, which waits while the queue is empty.
 
-## Topic 1: Process Pool
+- **Graceful Shutdown (Sentinel Value):**
+  After the last item, the producer puts `None` into the queue. When the consumer receives it, it leaves its `while True:` loop and finishes cleanly.
 
-A process pool is a fixed group of worker processes that share a list of tasks.
+- **Waiting for Completion (`join`):**
+  The main program calls `join()` on the producer and consumer, so it waits until both processes have finished.
 
-**How it works**
+- **Safe Process Startup (`if __name__ == "__main__":`):**
+  Windows starts each new process by importing the script again. This condition stops child processes from re-running the demos.
 
-1. `multiprocessing.Pool(processes=4)` starts 4 worker processes.
-2. `pool.map(square, numbers)` divides 8 numbers among the workers.
-3. Each worker squares a number. When it is free, it takes more work.
-4. `map` returns the results in the same order as the input.
+## Execution Output
+Running the script on Windows produced:
 
-Each task waits 0.5 seconds. One after another, 8 tasks would take about 4 seconds.
-With 4 workers they take about 1 second, plus the time needed to start the processes.
-The order of the "calculated" messages can change between runs.
+```text
+=== Topic 1: Process Pool ===
+SpawnPoolWorker-2 calculated 1 x 1
+SpawnPoolWorker-3 calculated 2 x 2
+SpawnPoolWorker-4 calculated 3 x 3
+SpawnPoolWorker-1 calculated 4 x 4
+SpawnPoolWorker-2 calculated 5 x 5
+SpawnPoolWorker-3 calculated 6 x 6
+SpawnPoolWorker-4 calculated 7 x 7
+SpawnPoolWorker-1 calculated 8 x 8
+Input  : [1, 2, 3, 4, 5, 6, 7, 8]
+Output : [1, 4, 9, 16, 25, 36, 49, 64]
+Time taken: 1.45 seconds
 
-## Topic 2: Queue (Producer - Consumer)
+=== Topic 2: Queue (Producer - Consumer) ===
+Producer added item 1
+Consumer received item 1
+Producer added item 2
+Consumer received item 2
+Producer added item 3
+Consumer received item 3
+Producer added item 4
+Consumer received item 4
+Producer added item 5
+Consumer received item 5
+Consumer finished
+```
 
-Processes do not share normal variables, so they need a way to send data.
-A `multiprocessing.Queue` is a safe first-in, first-out channel between processes.
+## Understanding the Execution Flow
+- **Task Distribution:** The names `SpawnPoolWorker-1` to `SpawnPoolWorker-4` show that 4 separate processes handled the 8 tasks, two each in this run. "Spawn" refers to the way Windows starts new processes.
+- **Speed-Up:** Each task sleeps for 0.5 seconds, so running them one by one would take about 4 seconds. The pool finished in 1.45 seconds, including the time needed to start the workers.
+- **Data Handoff:** The producer adds an item every 0.5 seconds, and the consumer receives each one from the queue.
+- **Graceful Exit:** After item 5, the producer sends `None`. The consumer prints `Consumer finished` and stops.
 
-**How it works**
+The order of messages from different processes can change between runs.
 
-1. The producer process puts the numbers 1 to 5 into the queue.
-2. The consumer process takes them out with `queue.get()`, which waits if the queue is empty.
-3. After the last item, the producer puts `None` into the queue.
-4. When the consumer receives `None`, it stops.
-5. `join()` makes the main program wait for both processes to finish.
+## How to Run Locally
+Open your terminal (cmd), go to the repository folder, and run:
 
-## Key difference
-
-| Process Pool | Queue |
-|---|---|
-| Splits many similar tasks among workers | Passes data from one process to another |
-| Results are returned by `map` | Data is read with `get` |
-
-## Why `if __name__ == "__main__":` is used
-
-On Windows, each new process imports the file again. This condition stops the child
-processes from starting the demos again.
+```bash
+cd "chapter 3"
+python parallel_demo.py
+```
